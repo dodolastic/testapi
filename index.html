@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <title>N11 Static Relay Test</title>
+</head>
+<body>
+<pre id="result">İstek hazırlanıyor...</pre>
+
+<script>
+(async function () {
+    const endpoints = {
+        ADD: "https://api.n11.com/ms/product/tasks/product-create",
+        UP: "https://api.n11.com/ms/product/tasks/product-update"
+    };
+
+    const resultEl = document.getElementById("result");
+
+    function writeJson(obj) {
+        resultEl.textContent = JSON.stringify(obj, null, 2);
+    }
+
+    function getParam(name) {
+        const params = new URLSearchParams(window.location.search);
+        return params.get(name);
+    }
+
+    function decodeMaybe(value) {
+        if (!value) return value;
+
+        try {
+            // URLSearchParams zaten decode eder.
+            // Ama encodedjson bazen iki kere encode edilmiş olabilir.
+            if (/%[0-9A-Fa-f]{2}/.test(value)) {
+                return decodeURIComponent(value);
+            }
+        } catch (e) {}
+
+        return value;
+    }
+
+    const appkey = getParam("appkey");
+    const appsecret = getParam("appsecret");
+    const encodedjson = getParam("encodedjson");
+    const type = (getParam("type") || "").trim().toUpperCase();
+
+    if (!appkey || !appsecret || !encodedjson || !type) {
+        writeJson({
+            ok: false,
+            error: "Eksik parametre",
+            required: ["appkey", "appsecret", "encodedjson", "type"],
+            example: "?type=ADD&appkey=XXX&appsecret=YYY&encodedjson=%7B%22stockCode%22%3A%22ABC%22%7D"
+        });
+        return;
+    }
+
+    const url = endpoints[type];
+
+    if (!url) {
+        writeJson({
+            ok: false,
+            error: "Geçersiz type",
+            allowedTypes: ["ADD", "UP"],
+            receivedType: type
+        });
+        return;
+    }
+
+    let jsonText = decodeMaybe(encodedjson);
+    let postBody;
+
+    try {
+        postBody = JSON.parse(jsonText);
+    } catch (err) {
+        writeJson({
+            ok: false,
+            error: "encodedjson geçerli JSON değil",
+            message: err.message,
+            raw: jsonText
+        });
+        return;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120000);
+
+    try {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "appkey": appkey,
+                "appsecret": appsecret
+            },
+            body: JSON.stringify(postBody),
+            signal: controller.signal,
+            cache: "no-store"
+        });
+
+        const responseText = await response.text();
+
+        let responseData;
+        try {
+            responseData = JSON.parse(responseText);
+        } catch {
+            responseData = responseText;
+        }
+
+        writeJson({
+            ok: response.ok,
+            status: response.status,
+            statusText: response.statusText,
+            type: type,
+            url: url,
+            response: responseData
+        });
+
+    } catch (err) {
+        writeJson({
+            ok: false,
+            type: type,
+            url: url,
+            errorName: err.name,
+            message: err.message,
+            possibleReason: "CORS engeli, network hatası, timeout veya N11 bağlantı reddi olabilir."
+        });
+    } finally {
+        clearTimeout(timeout);
+    }
+})();
+</script>
+</body>
+</html>
