@@ -2,133 +2,758 @@
 <html lang="tr">
 <head>
     <meta charset="utf-8">
-    <title>N11 Static Relay Test</title>
+    <title>N11 REST Test Client</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #111827;
+            color: #e5e7eb;
+        }
+
+        .container {
+            max-width: 1250px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        .badge {
+            background: #374151;
+            color: #d1d5db;
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+        }
+
+        .card {
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            color: #9ca3af;
+            margin-bottom: 6px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            background: #111827;
+            color: #e5e7eb;
+            border: 1px solid #4b5563;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: #60a5fa;
+        }
+
+        textarea {
+            min-height: 260px;
+            font-family: Consolas, Monaco, monospace;
+            resize: vertical;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 12px;
+        }
+
+        .col-2 { grid-column: span 2; }
+        .col-3 { grid-column: span 3; }
+        .col-4 { grid-column: span 4; }
+        .col-6 { grid-column: span 6; }
+        .col-8 { grid-column: span 8; }
+        .col-12 { grid-column: span 12; }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-top: 12px;
+        }
+
+        button {
+            border: none;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 14px;
+            cursor: pointer;
+            color: white;
+            background: #2563eb;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button.secondary {
+            background: #4b5563;
+        }
+
+        button.secondary:hover {
+            background: #6b7280;
+        }
+
+        button.danger {
+            background: #dc2626;
+        }
+
+        button.danger:hover {
+            background: #b91c1c;
+        }
+
+        button.success {
+            background: #16a34a;
+        }
+
+        button.success:hover {
+            background: #15803d;
+        }
+
+        pre {
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: #030712;
+            border: 1px solid #374151;
+            padding: 14px;
+            border-radius: 10px;
+            min-height: 180px;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 13px;
+        }
+
+        .small {
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        .warning {
+            background: #3b2f0b;
+            border: 1px solid #92400e;
+            color: #fde68a;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-bottom: 12px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 850px) {
+            .col-2, .col-3, .col-4, .col-6, .col-8 {
+                grid-column: span 12;
+            }
+
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
 </head>
+
 <body>
-<pre id="result">İstek hazırlanıyor...</pre>
+<div class="container">
+
+    <div class="header">
+        <h1>N11 REST Test Client</h1>
+        <div class="badge" id="modeBadge">GUI Mode</div>
+    </div>
+
+    <div class="warning">
+        Browser CORS engelini bu sayfa kaldıramaz. Direkt N11 URL'sine gönderirken
+        <b>Failed to fetch</b> alırsan URL kısmına Cloudflare Worker / kendi API relay adresini yazman gerekir.
+    </div>
+
+    <div class="card" id="requestCard">
+        <div class="row">
+            <div class="col-2">
+                <label>İşlem Tipi</label>
+                <select id="type">
+                    <option value="ADD">ADD - Product Create</option>
+                    <option value="UP">UP - Product Update</option>
+                    <option value="CUSTOM">CUSTOM URL</option>
+                </select>
+            </div>
+
+            <div class="col-8">
+                <label>Request URL</label>
+                <input id="requestUrl" type="text">
+            </div>
+
+            <div class="col-2">
+                <label>Method</label>
+                <select id="method">
+                    <option value="POST">POST</option>
+                    <option value="GET">GET</option>
+                </select>
+            </div>
+
+            <div class="col-6">
+                <label>appkey Header</label>
+                <input id="appkey" type="text" autocomplete="off">
+            </div>
+
+            <div class="col-6">
+                <label>appsecret Header</label>
+                <input id="appsecret" type="password" autocomplete="off">
+            </div>
+
+            <div class="col-3">
+                <label>Fetch CORS Mode</label>
+                <select id="corsMode">
+                    <option value="cors">cors</option>
+                    <option value="no-cors">no-cors - response okunamaz</option>
+                    <option value="same-origin">same-origin</option>
+                </select>
+            </div>
+
+            <div class="col-3">
+                <label>Credentials</label>
+                <select id="credentials">
+                    <option value="omit">omit</option>
+                    <option value="same-origin">same-origin</option>
+                    <option value="include">include</option>
+                </select>
+            </div>
+
+            <div class="col-3">
+                <label>Timeout ms</label>
+                <input id="timeoutMs" type="number" value="120000">
+            </div>
+
+            <div class="col-3">
+                <label>Content-Type</label>
+                <input id="contentType" type="text" value="application/json; charset=utf-8">
+            </div>
+
+            <div class="col-12">
+                <label>Ek Headerlar - JSON formatında</label>
+                <textarea id="extraHeaders" style="min-height:90px;">{
+  "Accept": "application/json"
+}</textarea>
+            </div>
+
+            <div class="col-12">
+                <label>JSON Body</label>
+                <textarea id="jsonBody">{
+  "payload": {
+    "integrator": "OTOAKSESUARIST",
+    "skus": []
+  }
+}</textarea>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button class="success" onclick="sendRequest()">Gönder</button>
+            <button class="secondary" onclick="formatJson()">JSON Formatla</button>
+            <button class="secondary" onclick="validateJson()">JSON Kontrol Et</button>
+            <button class="secondary" onclick="makeEmptyBody()">Body {}</button>
+            <button class="secondary" onclick="copyCurl()">cURL Kopyala</button>
+            <button class="danger" onclick="clearSaved()">Kayıtlı Bilgileri Temizle</button>
+        </div>
+
+        <p class="small">
+            appkey ve appsecret N11'e header olarak gider. Querystring ile gelirse otomatik alanlara yazılır.
+        </p>
+    </div>
+
+    <div class="card">
+        <label>Response</label>
+        <pre id="result">Hazır.</pre>
+    </div>
+
+</div>
 
 <script>
-(async function () {
-    const endpoints = {
-        ADD: "https://api.n11.com/ms/product/tasks/product-create",
-        UP: "https://api.n11.com/ms/product/tasks/product-update"
+    const N11_ADD_URL = "https://api.n11.com/ms/product/tasks/product-create";
+    const N11_UP_URL = "https://api.n11.com/ms/product/tasks/product-update";
+
+    const els = {
+        modeBadge: document.getElementById("modeBadge"),
+        type: document.getElementById("type"),
+        requestUrl: document.getElementById("requestUrl"),
+        method: document.getElementById("method"),
+        appkey: document.getElementById("appkey"),
+        appsecret: document.getElementById("appsecret"),
+        corsMode: document.getElementById("corsMode"),
+        credentials: document.getElementById("credentials"),
+        timeoutMs: document.getElementById("timeoutMs"),
+        contentType: document.getElementById("contentType"),
+        extraHeaders: document.getElementById("extraHeaders"),
+        jsonBody: document.getElementById("jsonBody"),
+        result: document.getElementById("result")
     };
 
-    const resultEl = document.getElementById("result");
+    function writeResult(obj) {
+        if (typeof obj === "string") {
+            els.result.textContent = obj;
+            return;
+        }
 
-    function writeJson(obj) {
-        resultEl.textContent = JSON.stringify(obj, null, 2);
+        els.result.textContent = JSON.stringify(obj, null, 2);
     }
 
     function getParam(name) {
-        const params = new URLSearchParams(window.location.search);
-        return params.get(name);
+        return new URLSearchParams(window.location.search).get(name);
     }
 
-    function decodeMaybe(value) {
-        if (!value) return value;
-
-        try {
-            // URLSearchParams zaten decode eder.
-            // Ama encodedjson bazen iki kere encode edilmiş olabilir.
-            if (/%[0-9A-Fa-f]{2}/.test(value)) {
-                return decodeURIComponent(value);
-            }
-        } catch (e) {}
-
-        return value;
+    function hasAnyQueryString() {
+        return window.location.search && window.location.search.length > 1;
     }
 
-    const appkey = getParam("appkey");
-    const appsecret = getParam("appsecret");
-    const encodedjson = getParam("encodedjson");
-    const type = (getParam("type") || "").trim().toUpperCase();
+    function updateUrlByType() {
+        const type = els.type.value;
 
-    if (!appkey || !appsecret || !encodedjson || !type) {
-        writeJson({
-            ok: false,
-            error: "Eksik parametre",
-            required: ["appkey", "appsecret", "encodedjson", "type"],
-            example: "?type=ADD&appkey=XXX&appsecret=YYY&encodedjson=%7B%22stockCode%22%3A%22ABC%22%7D"
-        });
-        return;
+        if (type === "ADD") {
+            els.requestUrl.value = N11_ADD_URL;
+        } else if (type === "UP") {
+            els.requestUrl.value = N11_UP_URL;
+        }
     }
 
-    const url = endpoints[type];
+    function saveState() {
+        const state = {
+            type: els.type.value,
+            requestUrl: els.requestUrl.value,
+            method: els.method.value,
+            appkey: els.appkey.value,
+            corsMode: els.corsMode.value,
+            credentials: els.credentials.value,
+            timeoutMs: els.timeoutMs.value,
+            contentType: els.contentType.value,
+            extraHeaders: els.extraHeaders.value,
+            jsonBody: els.jsonBody.value
+        };
 
-    if (!url) {
-        writeJson({
-            ok: false,
-            error: "Geçersiz type",
-            allowedTypes: ["ADD", "UP"],
-            receivedType: type
-        });
-        return;
+        localStorage.setItem("n11_rest_client_state", JSON.stringify(state));
     }
 
-    let jsonText = decodeMaybe(encodedjson);
-    let postBody;
+    function loadState() {
+        const raw = localStorage.getItem("n11_rest_client_state");
 
-    try {
-        postBody = JSON.parse(jsonText);
-    } catch (err) {
-        writeJson({
-            ok: false,
-            error: "encodedjson geçerli JSON değil",
-            message: err.message,
-            raw: jsonText
-        });
-        return;
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 120000);
-
-    try {
-        const response = await fetch(url, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "appkey": appkey,
-                "appsecret": appsecret
-            },
-            body: JSON.stringify(postBody),
-            signal: controller.signal,
-            cache: "no-store"
-        });
-
-        const responseText = await response.text();
-
-        let responseData;
-        try {
-            responseData = JSON.parse(responseText);
-        } catch {
-            responseData = responseText;
+        if (!raw) {
+            updateUrlByType();
+            return;
         }
 
-        writeJson({
-            ok: response.ok,
-            status: response.status,
-            statusText: response.statusText,
-            type: type,
+        try {
+            const state = JSON.parse(raw);
+
+            els.type.value = state.type || "ADD";
+            els.requestUrl.value = state.requestUrl || N11_ADD_URL;
+            els.method.value = state.method || "POST";
+            els.appkey.value = state.appkey || "";
+            els.corsMode.value = state.corsMode || "cors";
+            els.credentials.value = state.credentials || "omit";
+            els.timeoutMs.value = state.timeoutMs || "120000";
+            els.contentType.value = state.contentType || "application/json; charset=utf-8";
+            els.extraHeaders.value = state.extraHeaders || '{\n  "Accept": "application/json"\n}';
+            els.jsonBody.value = state.jsonBody || "{}";
+        } catch {
+            updateUrlByType();
+        }
+    }
+
+    function clearSaved() {
+        localStorage.removeItem("n11_rest_client_state");
+        writeResult({
+            ok: true,
+            message: "Local kayıt temizlendi."
+        });
+    }
+
+    function makeEmptyBody() {
+        els.jsonBody.value = "{}";
+        saveState();
+    }
+
+    function formatJson() {
+        try {
+            const obj = JSON.parse(els.jsonBody.value || "{}");
+            els.jsonBody.value = JSON.stringify(obj, null, 2);
+            writeResult({
+                ok: true,
+                message: "JSON formatlandı."
+            });
+            saveState();
+        } catch (err) {
+            writeResult({
+                ok: false,
+                error: "Body JSON geçerli değil",
+                message: err.message
+            });
+        }
+    }
+
+    function validateJson() {
+        try {
+            JSON.parse(els.jsonBody.value || "{}");
+
+            let headers = {};
+            if ((els.extraHeaders.value || "").trim()) {
+                headers = JSON.parse(els.extraHeaders.value);
+            }
+
+            writeResult({
+                ok: true,
+                message: "JSON geçerli.",
+                extraHeaders: headers
+            });
+        } catch (err) {
+            writeResult({
+                ok: false,
+                error: "JSON hatası",
+                message: err.message
+            });
+        }
+    }
+
+    function getBodyTextFromQuery() {
+        const b64json = getParam("b64json");
+        const encodedjson = getParam("encodedjson");
+        const json = getParam("json");
+
+        if (b64json) {
+            return base64ToUtf8(b64json);
+        }
+
+        if (encodedjson) {
+            return encodedjson;
+        }
+
+        if (json) {
+            return json;
+        }
+
+        return "{}";
+    }
+
+    function base64ToUtf8(base64) {
+        const normalized = base64.replace(/-/g, "+").replace(/_/g, "/");
+        const binary = atob(normalized);
+        const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+        return new TextDecoder("utf-8").decode(bytes);
+    }
+
+    function buildHeaders() {
+        let headers = {};
+
+        const extraHeadersRaw = (els.extraHeaders.value || "").trim();
+
+        if (extraHeadersRaw) {
+            headers = JSON.parse(extraHeadersRaw);
+        }
+
+        const contentType = els.contentType.value.trim();
+
+        if (contentType) {
+            headers["Content-Type"] = contentType;
+        }
+
+        if (els.appkey.value.trim()) {
+            headers["appkey"] = els.appkey.value.trim();
+        }
+
+        if (els.appsecret.value.trim()) {
+            headers["appsecret"] = els.appsecret.value.trim();
+        }
+
+        return headers;
+    }
+
+    async function sendRequest() {
+        saveState();
+
+        const url = els.requestUrl.value.trim();
+        const method = els.method.value;
+        const corsMode = els.corsMode.value;
+        const credentials = els.credentials.value;
+        const timeoutMs = parseInt(els.timeoutMs.value || "120000", 10);
+
+        if (!url) {
+            writeResult({
+                ok: false,
+                error: "URL boş."
+            });
+            return;
+        }
+
+        let bodyObj = null;
+        let bodyText = "";
+
+        if (method !== "GET") {
+            try {
+                bodyObj = JSON.parse(els.jsonBody.value || "{}");
+                bodyText = JSON.stringify(bodyObj);
+            } catch (err) {
+                writeResult({
+                    ok: false,
+                    error: "Body JSON geçerli değil",
+                    message: err.message
+                });
+                return;
+            }
+        }
+
+        let headers;
+
+        try {
+            headers = buildHeaders();
+        } catch (err) {
+            writeResult({
+                ok: false,
+                error: "Ek header JSON geçerli değil",
+                message: err.message
+            });
+            return;
+        }
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+        writeResult({
+            ok: null,
+            message: "İstek gönderiliyor...",
+            method: method,
             url: url,
-            response: responseData
+            corsMode: corsMode
         });
 
-    } catch (err) {
-        writeJson({
-            ok: false,
-            type: type,
-            url: url,
-            errorName: err.name,
-            message: err.message,
-            possibleReason: "CORS engeli, network hatası, timeout veya N11 bağlantı reddi olabilir."
-        });
-    } finally {
-        clearTimeout(timeout);
+        try {
+            const fetchOptions = {
+                method: method,
+                headers: headers,
+                mode: corsMode,
+                credentials: credentials,
+                cache: "no-store",
+                signal: controller.signal
+            };
+
+            if (method !== "GET") {
+                fetchOptions.body = bodyText;
+            }
+
+            const startedAt = Date.now();
+            const response = await fetch(url, fetchOptions);
+            const elapsedMs = Date.now() - startedAt;
+
+            if (corsMode === "no-cors") {
+                writeResult({
+                    ok: true,
+                    warning: "no-cors modunda response okunamaz. Browser opaque response döndürür.",
+                    responseType: response.type,
+                    status: response.status,
+                    elapsedMs: elapsedMs
+                });
+                return;
+            }
+
+            const responseText = await response.text();
+
+            let responseData;
+            try {
+                responseData = JSON.parse(responseText);
+            } catch {
+                responseData = responseText;
+            }
+
+            writeResult({
+                ok: response.ok,
+                status: response.status,
+                statusText: response.statusText,
+                responseType: response.type,
+                elapsedMs: elapsedMs,
+                request: {
+                    method: method,
+                    url: url,
+                    sentHeaders: hideSecretHeaders(headers),
+                    sentBody: method === "GET" ? null : bodyObj
+                },
+                response: responseData
+            });
+
+        } catch (err) {
+            writeResult({
+                ok: false,
+                errorName: err.name,
+                message: err.message,
+                possibleReason: "CORS engeli, network hatası, timeout, DNS, SSL veya hedef sunucunun bağlantıyı reddetmesi olabilir.",
+                note: "Direkt N11 URL'sinde Failed to fetch alıyorsan bunu static HTML ile aşamazsın. URL olarak kendi Worker/API relay adresini kullan."
+            });
+        } finally {
+            clearTimeout(timer);
+        }
     }
-})();
+
+    function hideSecretHeaders(headers) {
+        const clone = Object.assign({}, headers);
+
+        if (clone.appsecret) {
+            clone.appsecret = "***";
+        }
+
+        if (clone.appkey) {
+            clone.appkey = clone.appkey.substring(0, 4) + "***";
+        }
+
+        return clone;
+    }
+
+    function copyCurl() {
+        let headers;
+
+        try {
+            headers = buildHeaders();
+        } catch (err) {
+            writeResult({
+                ok: false,
+                error: "Header JSON hatalı",
+                message: err.message
+            });
+            return;
+        }
+
+        const method = els.method.value;
+        const url = els.requestUrl.value.trim();
+
+        let curl = "curl -X " + method + " " + quote(url);
+
+        Object.keys(headers).forEach(key => {
+            curl += " \\\n  -H " + quote(key + ": " + headers[key]);
+        });
+
+        if (method !== "GET") {
+            curl += " \\\n  --data-binary " + quote(els.jsonBody.value || "{}");
+        }
+
+        navigator.clipboard.writeText(curl).then(() => {
+            writeResult({
+                ok: true,
+                message: "cURL panoya kopyalandı.",
+                curl: curl
+            });
+        }).catch(() => {
+            writeResult(curl);
+        });
+    }
+
+    function quote(value) {
+        return "'" + String(value).replace(/'/g, "'\\''") + "'";
+    }
+
+    function applyQueryStringToForm() {
+        const type = (getParam("type") || "ADD").toUpperCase();
+        const appkey = getParam("appkey") || "";
+        const appsecret = getParam("appsecret") || "";
+        const url = getParam("url") || "";
+        const method = (getParam("method") || "POST").toUpperCase();
+        const cors = getParam("cors") || getParam("corsMode") || "cors";
+
+        if (type === "ADD" || type === "UP" || type === "CUSTOM") {
+            els.type.value = type;
+        }
+
+        if (url) {
+            els.type.value = "CUSTOM";
+            els.requestUrl.value = url;
+        } else {
+            updateUrlByType();
+        }
+
+        if (method === "GET" || method === "POST") {
+            els.method.value = method;
+        }
+
+        els.appkey.value = appkey;
+        els.appsecret.value = appsecret;
+        els.corsMode.value = cors;
+
+        const bodyText = getBodyTextFromQuery();
+
+        try {
+            const obj = JSON.parse(bodyText);
+            els.jsonBody.value = JSON.stringify(obj, null, 2);
+        } catch {
+            els.jsonBody.value = bodyText;
+        }
+    }
+
+    els.type.addEventListener("change", function () {
+        updateUrlByType();
+        saveState();
+    });
+
+    [
+        els.requestUrl,
+        els.method,
+        els.appkey,
+        els.appsecret,
+        els.corsMode,
+        els.credentials,
+        els.timeoutMs,
+        els.contentType,
+        els.extraHeaders,
+        els.jsonBody
+    ].forEach(el => {
+        el.addEventListener("change", saveState);
+        el.addEventListener("keyup", saveState);
+    });
+
+    (function init() {
+        if (hasAnyQueryString()) {
+            els.modeBadge.textContent = "QueryString Auto Mode";
+            applyQueryStringToForm();
+
+            const auto = getParam("auto");
+
+            if (auto === null || auto === "" || auto === "1" || auto.toLowerCase() === "true") {
+                sendRequest();
+            } else {
+                writeResult({
+                    ok: true,
+                    message: "Querystring forma yüklendi. Göndermek için Gönder butonuna bas.",
+                    auto: false
+                });
+            }
+        } else {
+            els.modeBadge.textContent = "GUI Mode";
+            loadState();
+        }
+    })();
 </script>
 </body>
 </html>
